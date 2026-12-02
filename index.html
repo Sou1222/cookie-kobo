@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>クッキー工房</title>
+<style>
+  :root {
+    --bg1: #2b1a10; --bg2: #4a2c18; --panel: rgba(30, 18, 10, .85);
+    --gold: #ffd36b; --text: #fff4e0; --muted: #c9ab88; --ok: #7be07b; --ng: #8a6b55;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
+    color: var(--text);
+    background: radial-gradient(circle at 30% 20%, var(--bg2), var(--bg1) 70%);
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  .wrap { display: grid; grid-template-columns: 1fr 380px; height: 100vh; }
+  .left { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  .stats { text-align: center; margin-bottom: 18px; z-index: 2; }
+  .count { font-size: clamp(28px, 5vw, 52px); font-weight: 900; text-shadow: 0 3px 0 #000a; }
+  .cps { color: var(--muted); font-size: 18px; }
+  .title { position: absolute; top: 14px; left: 18px; font-size: 20px; font-weight: 900; color: var(--gold); letter-spacing: 2px; }
+  #cookieBtn {
+    width: min(300px, 60vw); height: min(300px, 60vw); border: none; background: none; padding: 0; cursor: pointer;
+    transition: transform .08s; filter: drop-shadow(0 10px 20px #000a); z-index: 2; -webkit-tap-highlight-color: transparent;
+  }
+  #cookieBtn:hover { transform: scale(1.04); }
+  #cookieBtn:active { transform: scale(.94); }
+  #cookieBtn svg { width: 100%; height: 100%; animation: spin 60s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .halo { position: absolute; width: min(460px, 90vw); height: min(460px, 90vw); border-radius: 50%;
+    background: radial-gradient(circle, #ffd36b33, transparent 65%); z-index: 1; animation: pulse 3s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.08); opacity: .7; } }
+  .float { position: absolute; pointer-events: none; font-weight: 900; font-size: 22px; color: #fff; text-shadow: 0 2px 0 #000;
+    animation: up 1s ease-out forwards; z-index: 5; }
+  @keyframes up { to { transform: translateY(-90px); opacity: 0; } }
+  .crumb { position: absolute; width: 10px; height: 10px; border-radius: 3px; background: #c98a4b; pointer-events: none; z-index: 4; }
+  .rain { position: absolute; top: -40px; font-size: 28px; pointer-events: none; z-index: 0; opacity: .5; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(360deg); } }
+  #golden { position: absolute; width: 72px; height: 72px; cursor: pointer; z-index: 6; display: none;
+    animation: glow 1s ease-in-out infinite alternate; }
+  @keyframes glow { from { filter: drop-shadow(0 0 6px #ffd36b); transform: scale(1); } to { filter: drop-shadow(0 0 22px #fff3a0); transform: scale(1.12); } }
+  .buff { margin-top: 14px; min-height: 26px; color: var(--gold); font-weight: 700; z-index: 2; }
+
+  .right { background: var(--panel); border-left: 3px solid #6b4426; display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; }
+  .tabs button { flex: 1; padding: 12px; border: none; background: #3a2414; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+  .tabs button.on { background: #6b4426; color: var(--text); }
+  .list { overflow-y: auto; flex: 1; padding: 8px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 10px; margin-bottom: 6px; border-radius: 10px;
+    background: #ffffff10; border: 2px solid transparent; cursor: pointer; transition: background .1s; }
+  .item:hover { background: #ffffff1c; }
+  .item.ok { border-color: #ffd36b55; }
+  .item.ng { opacity: .5; cursor: default; }
+  .item .ico { font-size: 34px; width: 44px; text-align: center; }
+  .item .body { flex: 1; min-width: 0; }
+  .item .name { font-weight: 900; font-size: 17px; }
+  .item .desc { color: var(--muted); font-size: 12px; }
+  .item .cost { font-size: 14px; color: var(--ok); }
+  .item.ng .cost { color: var(--ng); }
+  .item .own { font-size: 28px; font-weight: 900; color: #ffffff40; }
+  .bulk { display: flex; gap: 4px; padding: 8px 8px 0; }
+  .bulk button { flex: 1; padding: 6px; border: none; border-radius: 6px; background: #3a2414; color: var(--muted); font: inherit; cursor: pointer; }
+  .bulk button.on { background: var(--gold); color: #3a2414; font-weight: 900; }
+  .foot { padding: 8px; display: flex; gap: 6px; border-top: 2px solid #6b4426; }
+  .foot button { flex: 1; padding: 8px; border: none; border-radius: 8px; background: #3a2414; color: var(--muted); font: inherit; cursor: pointer; }
+  .foot button:hover { color: var(--text); }
+  .ach { display: flex; gap: 10px; padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; background: #ffffff0c; }
+  .ach.got { background: #ffd36b22; }
+  .ach .ico { font-size: 26px; }
+  .ach:not(.got) .ico { filter: grayscale(1) brightness(.4); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #000c; color: var(--gold);
+    padding: 12px 20px; border-radius: 12px; font-weight: 700; z-index: 50; animation: toast 3s forwards; white-space: nowrap; }
+  @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 20px); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+  .statline { padding: 4px 10px; color: var(--muted); font-size: 14px; }
+  .statline b { color: var(--text); }
+  .namebox { display: flex; gap: 6px; padding: 6px 4px 10px; }
+  .namebox input { flex: 1; min-width: 0; padding: 8px; border-radius: 8px; border: 2px solid #6b4426; background: #1e120a; color: var(--text); font: inherit; }
+  .namebox button { padding: 8px 12px; border: none; border-radius: 8px; background: var(--gold); color: #3a2414; font: inherit; font-weight: 900; cursor: pointer; }
+  .rank { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; margin-bottom: 4px; background: #ffffff0c; }
+  .rank.me { background: #ffd36b33; }
+  .rank .no { width: 34px; text-align: center; font-weight: 900; font-size: 18px; }
+  .rank .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank .sc { font-weight: 700; color: var(--gold); }
+
+  @media (max-width: 760px) {
+    body { overflow: auto; }
+    .wrap { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100vh; }
+    .left { min-height: 62vh; padding: 50px 16px 16px; }
+    .right { border-left: none; border-top: 3px solid #6b4426; min-height: 60vh; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="left" id="left">
+    <div class="title">🍪 クッキー工房</div>
+    <div class="stats">
+      <div class="count" id="count">0 枚</div>
+      <div class="cps" id="cps">毎秒 0 枚</div>
+    </div>
+    <div class="halo"></div>
+    <button id="cookieBtn" aria-label="クッキーをクリック">
+      <svg viewBox="0 0 200 200">
+        <defs>
+          <radialGradient id="cg" cx="40%" cy="35%" r="70%">
+            <stop offset="0" stop-color="#f2c27c"/><stop offset=".7" stop-color="#d9964f"/><stop offset="1" stop-color="#a8652d"/>
+          </radialGradient>
+        </defs>
+        <path d="M100 6 C140 4 182 30 192 78 C200 120 184 166 140 186 C100 202 52 196 24 160 C0 128 4 76 30 42 C48 18 74 8 100 6Z" fill="url(#cg)" stroke="#8a5224" stroke-width="4"/>
+        <g fill="#4a2410">
+          <ellipse cx="62" cy="58" rx="12" ry="9" transform="rotate(20 62 58)"/>
+          <ellipse cx="122" cy="44" rx="10" ry="8"/>
+          <ellipse cx="150" cy="96" rx="13" ry="10" transform="rotate(-30 150 96)"/>
+          <ellipse cx="94" cy="100" rx="11" ry="9"/>
+          <ellipse cx="50" cy="124" rx="10" ry="8" transform="rotate(40 50 124)"/>
+          <ellipse cx="110" cy="150" rx="12" ry="9" transform="rotate(-15 110 150)"/>
+          <ellipse cx="156" cy="146" rx="8" ry="7"/>
+          <ellipse cx="80" cy="168" rx="7" ry="6"/>
+        </g>
+        <g fill="#fff3" ><ellipse cx="70" cy="40" rx="22" ry="8" transform="rotate(-25 70 40)"/></g>
+      </svg>
+    </button>
+    <div class="buff" id="buff"></div>
+    <svg id="golden" viewBox="0 0 100 100" aria-label="ゴールデンクッキー">
+      <circle cx="50" cy="50" r="44" fill="#ffd36b" stroke="#c99a2e" stroke-width="5"/>
+      <g fill="#c99a2e"><circle cx="34" cy="36" r="6"/><circle cx="62" cy="30" r="5"/><circle cx="66" cy="60" r="7"/><circle cx="38" cy="66" r="5"/></g>
+      <ellipse cx="36" cy="24" rx="12" ry="5" fill="#fff8" transform="rotate(-25 36 24)"/>
+    </svg>
+  </div>
+
+  <div class="right">
+    <div class="tabs">
+      <button class="on" data-tab="shop">お店</button>
+      <button data-tab="upg">強化</button>
+      <button data-tab="ach">実績</button>
+      <button data-tab="stat">記録</button>
+      <button data-tab="rank">順位</button>
+    </div>
+    <div class="bulk" id="bulk">
+      <button class="on" data-n="1">×1</button><button data-n="10">×10</button><button data-n="100">×100</button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="foot">
+      <button id="saveBtn">💾 セーブ</button>
+      <button id="resetBtn">🗑 リセット</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---- データ ----
+  const BUILDINGS = [
+    { id: 'hand',    name: 'こねこの手',   ico: '🐾', base: 15,      cps: 0.1,   desc: '小さな手でこねてくれる' },
+    { id: 'granny',  name: 'パン屋さん',   ico: '🧑‍🍳', base: 100,     cps: 1,     desc: '朝早くから焼いてくれる' },
+    { id: 'oven',    name: '石窯',         ico: '🔥', base: 1100,    cps: 8,     desc: 'じっくり香ばしく焼き上げる' },
+    { id: 'farm',    name: '小麦畑',       ico: '🌾', base: 12000,   cps: 47,    desc: '原料から自家製' },
+    { id: 'factory', name: 'お菓子工場',   ico: '🏭', base: 130000,  cps: 260,   desc: 'ベルトコンベアで大量生産' },
+    { id: 'ship',    name: '貨物船',       ico: '🚢', base: 1.4e6,   cps: 1400,  desc: '海の向こうから材料を運ぶ' },
+    { id: 'lab',     name: '研究所',       ico: '🧪', base: 2e7,     cps: 7800,  desc: 'クッキーを科学する' },
+    { id: 'rocket',  name: '宇宙ベーカリー', ico: '🚀', base: 3.3e8,   cps: 44000, desc: '無重力でふわふわに焼ける' },
+    { id: 'portal',  name: '異次元オーブン', ico: '🌀', base: 5.1e9,   cps: 260000, desc: '別の宇宙からクッキーが届く' },
+    { id: 'time',    name: '時のかまど',   ico: '⏳', base: 7.5e10,  cps: 1.6e6, desc: '未来のクッキーを先取り' },
+  ];
+
+  const UPGRADES = [];
+  // クリック強化
+  [[100, 2, '鉄の指先'], [500, 2, '金の指先'], [10000, 2, 'ダイヤの指先'], [1e6, 2, '神の指先']].forEach(([cost, m, name], i) =>
+    UPGRADES.push({ id: 'click' + i, name, ico: '👆', cost, desc: `クリック効率 ×${m}`, kind: 'click', mult: m, req: s => s.totalClicks >= [0, 50, 300, 1500][i] }));
+  UPGRADES.push({ id: 'clickcps', name: 'こだわりの一押し', ico: '✨', cost: 50000, desc: 'クリックごとに毎秒生産量の1%も追加', kind: 'clickcps', req: s => s.totalClicks >= 500 });
+  // 施設強化
+  BUILDINGS.forEach((b, bi) => {
+    [1, 10, 25, 50].forEach((need, j) => {
+      UPGRADES.push({ id: `${b.id}_${j}`, name: `${b.name} 強化${'Ⅰ Ⅱ Ⅲ Ⅳ'.split(' ')[j]}`, ico: b.ico,
+        cost: b.base * [10, 50, 500, 5000][j], desc: `${b.name}の生産量 ×2（${need}個以上で解禁）`,
+        kind: 'bld', target: bi, mult: 2, req: s => s.owned[bi] >= need });
+    });
+  });
+  // 全体強化
+  [[1e4, 1.1, 'バター増量'], [1e6, 1.15, '高級チョコチップ'], [1e8, 1.2, '秘伝のレシピ'], [1e10, 1.25, '伝説の小麦粉']].forEach(([cost, m, name], i) =>
+    UPGRADES.push({ id: 'global' + i, name, ico: '🧈', cost, desc: `全生産量 ×${m}`, kind: 'global', mult: m, req: s => s.totalBaked >= cost / 5 }));
+  UPGRADES.sort((a, b) => a.cost - b.cost);
+
+  const ACHS = [
+    { name: 'はじめの一枚', ico: '🍪', desc: 'クッキーを1枚焼く', test: s => s.totalBaked >= 1 },
+    { name: 'おやつ時間', ico: '☕', desc: '累計1,000枚', test: s => s.totalBaked >= 1e3 },
+    { name: '町のクッキー屋', ico: '🏪', desc: '累計100万枚', test: s => s.totalBaked >= 1e6 },
+    { name: 'クッキー王国', ico: '👑', desc: '累計10億枚', test: s => s.totalBaked >= 1e9 },
+    { name: '銀河のおやつ', ico: '🌌', desc: '累計1兆枚', test: s => s.totalBaked >= 1e12 },
+    { name: '連打の達人', ico: '👆', desc: '1,000回クリック', test: s => s.totalClicks >= 1000 },
+    { name: '指が止まらない', ico: '💥', desc: '10,000回クリック', test: s => s.totalClicks >= 10000 },
+    { name: 'ラッキー！', ico: '⭐', desc: 'ゴールデンクッキーを拾う', test: s => s.goldens >= 1 },
+    { name: '黄金ハンター', ico: '🏆', desc: 'ゴールデンクッキーを20回拾う', test: s => s.goldens >= 20 },
+    { name: '自動化の始まり', ico: '⚙️', desc: '毎秒10枚に到達', test: () => cps() >= 10 },
+    { name: '量産体制', ico: '🏭', desc: '毎秒1万枚に到達', test: () => cps() >= 1e4 },
+    { name: '止まらない工房', ico: '🚀', desc: '毎秒100万枚に到達', test: () => cps() >= 1e6 },
+    { name: '施設マニア', ico: '🏗️', desc: '施設を合計100個持つ', test: s => s.owned.reduce((a, b) => a + b, 0) >= 100 },
+    { name: '全部そろった', ico: '🎉', desc: '全種類の施設を持つ', test: s => s.owned.every(n => n > 0) },
+  ];
+
+  // ---- 状態 ----
+  const fresh = () => ({ cookies: 0, totalBaked: 0, totalClicks: 0, clickBaked: 0, goldens: 0,
+    owned: BUILDINGS.map(() => 0), upgrades: [], achs: [], start: Date.now(), last: Date.now() });
+  let S = fresh();
+  let buff = null; // { kind, mult, until }
+  let bulk = 1, tab = 'shop';
+
+  const KEY = 'cookie-kobo-save-v1';
+  function save(manual) {
+    S.last = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(S)); if (manual) toast('💾 セーブしました'); } catch (e) {}
+  }
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY));
+      if (!d) return;
+      S = Object.assign(fresh(), d);
+      S.owned = BUILDINGS.map((_, i) => d.owned?.[i] || 0);
+      const away = Math.min((Date.now() - S.last) / 1000, 60 * 60 * 24);
+      const gain = cps() * away * 0.5;
+      if (gain >= 1) { addCookies(gain); setTimeout(() => toast(`おかえり！留守の間に ${fmt(gain)} 枚焼けました`), 400); }
+    } catch (e) {}
+  }
+
+  // ---- 計算 ----
+  const has = id => S.upgrades.includes(id);
+  function bldMult(i) {
+    let m = 1;
+    for (const u of UPGRADES) if (u.kind === 'bld' && u.target === i && has(u.id)) m *= u.mult;
+    return m;
+  }
+  function globalMult() {
+    let m = 1 + S.achs.length * 0.02; // 実績1つにつき+2%
+    for (const u of UPGRADES) if (u.kind === 'global' && has(u.id)) m *= u.mult;
+    if (buff && buff.kind === 'prod') m *= buff.mult;
+    return m;
+  }
+  function cps() {
+    let t = 0;
+    BUILDINGS.forEach((b, i) => t += b.cps * S.owned[i] * bldMult(i));
+    return t * globalMult();
+  }
+  function clickPower() {
+    let p = 1;
+    for (const u of UPGRADES) if (u.kind === 'click' && has(u.id)) p *= u.mult;
+    if (has('clickcps')) p += cps() * 0.01;
+    if (buff && buff.kind === 'click') p *= buff.mult;
+    return p;
+  }
+  const priceOf = (i, n = 1) => {
+    const b = BUILDINGS[i].base, k = S.owned[i];
+    // 等比数列の和: base*1.15^k*(1.15^n-1)/0.15
+    return Math.ceil(b * Math.pow(1.15, k) * (Math.pow(1.15, n) - 1) / 0.15);
+  };
+
+  const UNITS = ['', '万', '億', '兆', '京', '垓', '秭', '穣', '溝', '澗', '正', '載', '極'];
+  function fmt(n) {
+    if (n < 1000) return n < 10 && n % 1 ? n.toFixed(1) : Math.floor(n).toLocaleString();
+    if (n < 1e4) return Math.floor(n).toLocaleString();
+    let u = Math.min(Math.floor(Math.log10(n) / 4), UNITS.length - 1);
+    const v = n / Math.pow(10, u * 4);
+    return (v < 100 ? v.toFixed(2) : v < 1000 ? v.toFixed(1) : Math.floor(v).toLocaleString()) + UNITS[u];
+  }
+
+  function addCookies(n) { S.cookies += n; S.totalBaked += n; }
+
+  // ---- ランキング ----
+  // プレイヤーIDと名前はセーブとは別に持つ（リセットしても同じ人として扱う）
+  const PKEY = 'cookie-kobo-player-v1';
+  let P = null;
+  try { P = JSON.parse(localStorage.getItem(PKEY)); } catch (e) {}
+  if (!P || !P.id) {
+    const id = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+    P = { id, name: 'パン職人' + Math.floor(1000 + Math.random() * 9000) };
+  }
+  const savePlayer = () => { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} };
+  savePlayer();
+
+  const online = location.protocol.startsWith('http');
+  let board = null, boardErr = '';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function submitScore() {
+    if (!online) return;
+    try {
+      await fetch('/api/score', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: P.id, name: P.name, score: Math.floor(S.totalBaked) }) });
+    } catch (e) {}
+  }
+  async function fetchBoard() {
+    if (!online) { boardErr = 'ランキングはネットに公開したページでだけ使えます'; return; }
+    try {
+      const r = await fetch('/api/score?id=' + encodeURIComponent(P.id));
+      if (!r.ok) throw 0;
+      board = await r.json(); boardErr = '';
+    } catch (e) { boardErr = 'ランキングを読み込めませんでした'; }
+  }
+  async function refreshBoard() {
+    await submitScore(); await fetchBoard();
+    if (tab === 'rank' && document.activeElement?.id !== 'nameIn') render(true);
+  }
+
+  // ---- 演出 ----
+  const left = document.getElementById('left');
+  function floatText(x, y, text, color) {
+    const el = document.createElement('div');
+    el.className = 'float'; el.textContent = text;
+    el.style.left = (x - 20 + Math.random() * 20) + 'px'; el.style.top = (y - 30) + 'px';
+    if (color) el.style.color = color;
+    left.appendChild(el); setTimeout(() => el.remove(), 1000);
+  }
+  function crumbs(x, y) {
+    for (let i = 0; i < 6; i++) {
+      const c = document.createElement('div'); c.className = 'crumb';
+      c.style.left = x + 'px'; c.style.top = y + 'px';
+      left.appendChild(c);
+      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 50;
+      c.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 },
+        { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 40}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }],
+        { duration: 600 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => c.remove();
+    }
+  }
+  function toast(msg) {
+    const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
+  }
+  let rainAcc = 0;
+  function rain(dt) {
+    const rate = Math.min(Math.log10(cps() + 1) * 0.6, 6); // 1秒あたりの粒数
+    rainAcc += rate * dt;
+    while (rainAcc >= 1) {
+      rainAcc--;
+      const r = document.createElement('div'); r.className = 'rain'; r.textContent = '🍪';
+      r.style.left = Math.random() * 100 + '%';
+      r.style.animationDuration = (3 + Math.random() * 3) + 's';
+      left.appendChild(r); setTimeout(() => r.remove(), 6000);
+    }
+  }
+
+  // ---- クリック ----
+  const btn = document.getElementById('cookieBtn');
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const p = clickPower();
+    addCookies(p); S.totalClicks++; S.clickBaked += p;
+    const r = left.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    floatText(x, y, '+' + fmt(p));
+    crumbs(x, y);
+    render();
+  });
+
+  // ---- ゴールデンクッキー ----
+  const golden = document.getElementById('golden');
+  let goldenTimer = 0, goldenNext = rnd(40, 90), goldenLife = 0;
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function spawnGolden() {
+    const r = left.getBoundingClientRect();
+    golden.style.left = rnd(20, r.width - 100) + 'px';
+    golden.style.top = rnd(60, r.height - 100) + 'px';
+    golden.style.display = 'block'; goldenLife = 12;
+  }
+  golden.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    golden.style.display = 'none'; goldenLife = 0; S.goldens++;
+    const r = left.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const roll = Math.random();
+    if (roll < 0.45) {
+      // 手持ちの15%（ただし生産15分ぶんまで）
+      const g = Math.min(S.cookies * 0.15, cps() * 900) + 13;
+      addCookies(g); floatText(x, y, `ラッキー！+${fmt(g)}`, '#ffd36b');
+    } else if (roll < 0.85) {
+      buff = { kind: 'prod', mult: 7, until: Date.now() + 77000, label: '大量生産！ 生産量×7' };
+      floatText(x, y, '大量生産！', '#ffd36b');
+    } else {
+      buff = { kind: 'click', mult: 777, until: Date.now() + 13000, label: '黄金の指！ クリック×777' };
+      floatText(x, y, '黄金の指！', '#ffd36b');
+    }
+    render(true);
+  });
+
+  // ---- 購入 ----
+  function buyBuilding(i) {
+    const n = bulk, c = priceOf(i, n);
+    if (S.cookies < c) return;
+    S.cookies -= c; S.owned[i] += n; render(true);
+  }
+  function buyUpgrade(id) {
+    const u = UPGRADES.find(u => u.id === id);
+    if (!u || has(id) || S.cookies < u.cost) return;
+    S.cookies -= u.cost; S.upgrades.push(id); toast(`${u.ico} ${u.name} を手に入れた！`); render(true);
+  }
+
+  // ---- 描画 ----
+  const list = document.getElementById('list');
+  const $count = document.getElementById('count'), $cps = document.getElementById('cps'), $buff = document.getElementById('buff');
+  let listSig = '';
+
+  function availableUpgrades() { return UPGRADES.filter(u => !has(u.id) && u.req(S)); }
+
+  function buildList() {
+    if (tab === 'shop') {
+      const maxShown = S.owned.findLastIndex(n => n > 0) + 2;
+      return BUILDINGS.map((b, i) => {
+        if (i > maxShown && S.totalBaked < b.base * 0.5) return '';
+        const hidden = i > Math.max(maxShown, 1) && S.totalBaked < b.base;
+        const each = b.cps * bldMult(i) * globalMult();
+        return `<div class="item" data-b="${i}">
+          <div class="ico">${hidden ? '❓' : b.ico}</div>
+          <div class="body"><div class="name">${hidden ? '？？？' : b.name}</div>
+          <div class="desc">${hidden ? '' : b.desc + ` ・ 1つで毎秒${fmt(each)}枚`}</div>
+          <div class="cost" data-cost>🍪 ${fmt(priceOf(i, bulk))}</div></div>
+          <div class="own">${S.owned[i] || ''}</div></div>`;
+      }).join('');
+    }
+    if (tab === 'upg') {
+      const av = availableUpgrades();
+      const owned = UPGRADES.filter(u => has(u.id));
+      return (av.length ? av.map(u => `<div class="item" data-u="${u.id}">
+          <div class="ico">${u.ico}</div><div class="body"><div class="name">${u.name}</div>
+          <div class="desc">${u.desc}</div><div class="cost" data-cost>🍪 ${fmt(u.cost)}</div></div></div>`).join('')
+        : '<div class="statline">今買える強化はありません。施設を増やしたり、クリックしてみよう。</div>')
+        + (owned.length ? `<div class="statline" style="margin-top:12px">購入済み（${owned.length}）： ${owned.map(u => u.ico).join(' ')}</div>` : '');
+    }
+    if (tab === 'ach') {
+      return `<div class="statline">実績1つにつき生産量 +2%（${S.achs.length}/${ACHS.length}）</div>` +
+        ACHS.map((a, i) => `<div class="ach ${S.achs.includes(i) ? 'got' : ''}"><div class="ico">${a.ico}</div>
+          <div><div class="name">${S.achs.includes(i) ? a.name : '？？？'}</div><div class="desc" style="color:var(--muted);font-size:12px">${a.desc}</div></div></div>`).join('');
+    }
+    if (tab === 'rank') {
+      const box = `<div class="namebox"><input id="nameIn" maxlength="12" value="${esc(P.name)}" placeholder="なまえ（12文字まで）">
+        <button id="nameBtn">決定</button></div>`;
+      if (!board) return box + `<div class="statline">${boardErr || '読み込み中…'}</div>`;
+      const meRow = board.me ? `<div class="statline">あなたは <b>${board.me.rank}位</b>（${fmt(board.me.score)}枚）</div>` : '';
+      return box + meRow + `<div class="statline">累計で焼いた数のランキング</div>` +
+        board.top.map((r, i) => `<div class="rank ${board.me && board.me.rank === i + 1 && r.name === P.name ? 'me' : ''}">
+          <div class="no">${['🥇', '🥈', '🥉'][i] || i + 1}</div><div class="nm">${esc(r.name)}</div><div class="sc">${fmt(r.score)}</div></div>`).join('')
+        + (boardErr ? `<div class="statline">${boardErr}</div>` : '');
+    }
+    const mins = Math.floor((Date.now() - S.start) / 60000);
+    return [
+      ['今のクッキー', fmt(S.cookies) + ' 枚'], ['累計で焼いた数', fmt(S.totalBaked) + ' 枚'],
+      ['毎秒の生産量', fmt(cps()) + ' 枚'], ['クリック1回', fmt(clickPower()) + ' 枚'],
+      ['クリック回数', S.totalClicks.toLocaleString() + ' 回'], ['クリックで焼いた数', fmt(S.clickBaked) + ' 枚'],
+      ['施設の合計', S.owned.reduce((a, b) => a + b, 0) + ' 個'], ['ゴールデンクッキー', S.goldens + ' 回'],
+      ['プレイ時間', `${Math.floor(mins / 60)}時間${mins % 60}分`],
+    ].map(([k, v]) => `<div class="statline">${k}：<b>${v}</b></div>`).join('');
+  }
+
+  function render(force) {
+    $count.textContent = fmt(S.cookies) + ' 枚';
+    $cps.textContent = '毎秒 ' + fmt(cps()) + ' 枚';
+    document.title = fmt(S.cookies) + '枚 - クッキー工房';
+    $buff.textContent = buff ? `${buff.label}（残り${Math.ceil((buff.until - Date.now()) / 1000)}秒）` : '';
+
+    // 構成が変わったときだけ作り直す（ホバーやスクロールが飛ばないように）
+    const sig = tab + '|' + bulk + '|' + S.owned.join(',') + '|' + S.upgrades.length + '|' + availableUpgrades().length + '|' + S.achs.length
+      + '|' + BUILDINGS.filter(b => S.totalBaked >= b.base * 0.5).length + '|' + (buff ? buff.kind : '');
+    // 順位タブは名前入力中に消えないよう、明示的に更新したときだけ作り直す
+    if (force || (tab !== 'rank' && (sig !== listSig || tab === 'stat'))) { listSig = sig; list.innerHTML = buildList(); }
+    // 買える/買えないの色だけ毎フレーム更新
+    list.querySelectorAll('.item').forEach(el => {
+      const cost = el.dataset.b != null ? priceOf(+el.dataset.b, bulk) : UPGRADES.find(u => u.id === el.dataset.u)?.cost;
+      const ok = S.cookies >= cost;
+      el.classList.toggle('ok', ok); el.classList.toggle('ng', !ok);
+    });
+  }
+
+  function setName() {
+    const v = document.getElementById('nameIn').value.trim().slice(0, 12);
+    if (!v) return;
+    P.name = v; savePlayer(); toast(`名前を「${v}」にしました`); refreshBoard();
+  }
+  list.addEventListener('keydown', e => { if (e.target.id === 'nameIn' && e.key === 'Enter') setName(); });
+  list.addEventListener('click', e => {
+    if (e.target.id === 'nameBtn') return setName();
+    const it = e.target.closest('.item'); if (!it) return;
+    if (it.dataset.b != null) buyBuilding(+it.dataset.b);
+    else if (it.dataset.u) buyUpgrade(it.dataset.u);
+  });
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    tab = b.dataset.tab;
+    document.getElementById('bulk').style.display = tab === 'shop' ? 'flex' : 'none';
+    render(true);
+    if (tab === 'rank') refreshBoard();
+  });
+  document.querySelectorAll('#bulk button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#bulk button').forEach(x => x.classList.toggle('on', x === b));
+    bulk = +b.dataset.n; render(true);
+  });
+  document.getElementById('saveBtn').onclick = () => save(true);
+  document.getElementById('resetBtn').onclick = () => {
+    if (!confirm('本当に最初からやり直しますか？（元に戻せません）')) return;
+    S = fresh(); buff = null; save(); render(true); toast('リセットしました');
+  };
+
+  // ---- ループ ----
+  let lastT = performance.now(), uiAcc = 0, saveAcc = 0;
+  function loop(t) {
+    const dt = Math.min((t - lastT) / 1000, 1); lastT = t;
+    if (buff && Date.now() > buff.until) { buff = null; render(true); }
+    addCookies(cps() * dt);
+    rain(dt);
+
+    goldenTimer += dt;
+    if (goldenLife > 0) { goldenLife -= dt; if (goldenLife <= 0) golden.style.display = 'none'; }
+    else if (goldenTimer >= goldenNext) { goldenTimer = 0; goldenNext = rnd(60, 150); spawnGolden(); }
+
+    uiAcc += dt;
+    if (uiAcc > 0.1) {
+      uiAcc = 0;
+      ACHS.forEach((a, i) => { if (!S.achs.includes(i) && a.test(S)) { S.achs.push(i); toast(`🏅 実績解除：${a.name}`); } });
+      render();
+    }
+    saveAcc += dt; if (saveAcc > 15) { saveAcc = 0; save(); }
+    requestAnimationFrame(loop);
+  }
+  // バックグラウンドタブでも進むように
+  setInterval(() => { if (document.hidden) { const now = performance.now(); addCookies(cps() * Math.min((now - lastT) / 1000, 5)); lastT = now; } }, 1000);
+  window.addEventListener('beforeunload', () => save());
+
+  load();
+  render(true);
+  requestAnimationFrame(loop);
+  // 30秒ごとにスコアを送る（順位タブを開いていれば表示も更新）
+  setTimeout(submitScore, 3000);
+  setInterval(() => tab === 'rank' ? refreshBoard() : submitScore(), 30000);
+})();
+</script>
+</body>
+</html>
